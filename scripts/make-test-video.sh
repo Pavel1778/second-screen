@@ -40,6 +40,18 @@ if ! command -v gst-launch-1.0 >/dev/null 2>&1; then
     exit 1
 fi
 
+# textoverlay lives in gstreamer1.0-x on Debian (the pango plugin needs X libs),
+# which is easy to miss; check up front instead of failing mid-pipeline.
+missing=""
+for element in videotestsrc textoverlay x264enc h264parse; do
+    gst-inspect-1.0 "$element" >/dev/null 2>&1 || missing="$missing $element"
+done
+if [ -n "$missing" ]; then
+    echo "missing GStreamer elements:$missing" >&2
+    echo "on Debian: apt install gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-ugly gstreamer1.0-x fonts-dejavu-core" >&2
+    exit 1
+fi
+
 frames=$((seconds * fps))
 if [ "$frames" -le 0 ]; then
     echo "seconds and fps must be positive" >&2
