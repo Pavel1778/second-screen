@@ -1,0 +1,10 @@
+# The GitHub Windows runner checks out with core.autocrlf=true by default, which
+# would rewrite every source file to CRLF and make `cargo fmt --check` fail
+# there. Force LF everywhere so the same tree is formatted identically on all
+# three machines.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.exe binary
