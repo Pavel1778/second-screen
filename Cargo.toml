@@ -1,0 +1,40 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/protocol",
+    "crates/host-linux",
+    "crates/client-windows",
+    "crates/probe",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+repository = "https://github.com/Pavel1778/second-screen"
+
+[workspace.dependencies]
+protocol = { path = "crates/protocol" }
+
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive"] }
+postcard = { version = "1.2.0", features = ["use-std"] }
+serde = { version = "1.0.230", features = ["derive"] }
+thiserror = "2.0.24"
+zbus = { version = "6.8.0", default-features = false, features = ["tokio", "proxy"] }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+undocumented_unsafe_blocks = "deny"
+large_enum_variant = "warn"
+
+[profile.release]
+# Frame-rate sensitive code: keep the hot path predictable.
+debug = "line-tables-only"
+panic = "abort"
