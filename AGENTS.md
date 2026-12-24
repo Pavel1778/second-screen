@@ -45,6 +45,14 @@ cargo clippy -p probe -p client-windows --target x86_64-pc-windows-gnu -- -D war
 
 # проверка разбора sysfs в скрипте диагностики:
 ./scripts/probe-linux.test.sh
+
+# клиент (lib-часть проверяется и на Linux):
+cargo test -p client-windows
+cargo clippy -p client-windows --target x86_64-pc-windows-gnu -- -D warnings
+
+# тестовые клипы для проверки на Windows:
+./scripts/make-test-video.sh --width 1920 --height 1080 --fps 30 --seconds 10 \
+    --out test-1080p30.h264
 ```
 
 Toolchain зафиксирован в `rust-toolchain.toml` (1.101.0), `Cargo.lock` в git.
@@ -56,7 +64,7 @@ Windows-клиент собирается со статическим CRT (`.car
 | --- | --- | --- |
 | `protocol` | кадрирование, сообщения, версии | без платформенных зависимостей |
 | `host-linux` | Mutter ScreenCast → PipeWire → GStreamer → H.264 | Linux |
-| `client-windows` | Media Foundation → D3D11 | Windows |
+| `client-windows` | Media Foundation → D3D11 (`lib`: Annex B, цвет, конфиг — тестируются везде) | Windows |
 | `probe` | диагностика обеих машин | Linux + Windows |
 
 Правило: `protocol` не имеет права зависеть от `windows`, `zbus`, `tokio`,
@@ -85,6 +93,10 @@ GStreamer. Это проверяется в CI шагом `protocol stays platfo
   `has_b_frames=0` при `tune=zerolatency`.
 - Наличие `libgstva.so` не значит наличие `vah264enc`: без `/dev/dri` плагин
   регистрирует 0 элементов. Энкодер выбирается пробным кодированием.
+- `h264_hardware_decoder_count = 0` не значит «только софт»: Microsoft MFT с
+  `MF_SA_D3D11_AWARE` умеет DXVA. Так и написано в отчёте probe.
+- Клиент этапа 1: программный путь, две текстуры (R8 + R8G8), шейдер BT.709
+  limited. DXVA отложен осознанно (ADR 0006).
 
 Подробности и ссылки — в ADR 0002, 0003, 0004.
 

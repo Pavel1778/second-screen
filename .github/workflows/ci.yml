@@ -79,6 +79,34 @@ jobs:
       - name: Shell probe tests
         run: ./scripts/probe-linux.test.sh
 
+      - name: Install GStreamer for the test clips
+        run: |
+          apt-get install -y --no-install-recommends \
+            gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
+            gstreamer1.0-plugins-ugly libx264-164
+
+      - name: Generate test clips
+        run: |
+          mkdir -p target/test-videos
+          ./scripts/make-test-video.sh --width 1920 --height 1080 --fps 30 --seconds 10 \
+            --pattern smpte100 --text "second-screen 1920x1080@30" \
+            --out target/test-videos/test-1080p30.h264 --bitrate 4000
+          ./scripts/make-test-video.sh --width 1280 --height 720 --fps 60 --seconds 10 \
+            --pattern ball --text "second-screen 1280x720@60" \
+            --out target/test-videos/test-720p60.h264 --bitrate 3000
+          ./scripts/make-test-video.sh --width 1920 --height 1080 --fps 60 --seconds 5 \
+            --pattern zone-plate --text "decoder load 1920x1080@60" \
+            --out target/test-videos/test-1080p60.h264 --bitrate 6000
+          ls -l target/test-videos
+
+      - name: Upload the test clips
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-videos-h264
+          path: target/test-videos/*.h264
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Cross-check the Windows sources
         run: |
           rustup target add x86_64-pc-windows-gnu
@@ -152,5 +180,30 @@ jobs:
         with:
           name: second-screen-probe-windows-x86_64
           path: target/release/second-screen-probe.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Build the stage 1 client
+        run: cargo build --release -p client-windows
+
+      - name: Check that the client exe does not import the VC runtime
+        shell: pwsh
+        run: |
+          $exe = "target/release/second-screen-client.exe"
+          if (-not (Test-Path $exe)) { Write-Error "missing $exe"; exit 1 }
+          $text = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes((Resolve-Path $exe)))
+          foreach ($dll in @("VCRUNTIME140.dll", "VCRUNTIME140_1.dll", "MSVCP140.dll")) {
+            if ($text.Contains($dll)) { Write-Error "static CRT expected, but $dll is imported"; exit 1 }
+          }
+          Write-Host "no dynamic CRT imports found in $exe"
+
+      - name: Parse the test fixture with the client (no window)
+        run: .\target\release\second-screen-client.exe --file crates\client-windows\tests\fixtures\tiny-320x240.h264 --probe-file
+
+      - name: Upload the client exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: second-screen-client-windows-x86_64
+          path: target/release/second-screen-client.exe
           if-no-files-found: error
           retention-days: 30
