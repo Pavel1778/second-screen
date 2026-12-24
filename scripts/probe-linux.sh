@@ -176,7 +176,7 @@ report() {
         kv "${name}_enabled" "$(cat "$connector/enabled" 2>/dev/null || printf '?')"
         modes_file="$connector/modes"
         if [ -r "$modes_file" ]; then
-            kv "${name}_modes_count" "$(grep -c . "$modes_file" 2>/dev/null || printf '0')"
+            kv "${name}_modes_count" "$(awk 'END {print NR}' "$modes_file" 2>/dev/null)"
             kv "${name}_first_modes" "$(head -n 3 "$modes_file" | tr '\n' ' ')"
             if grep -qx '1920x1080' "$modes_file" 2>/dev/null; then
                 kv "${name}_has_1920x1080" yes

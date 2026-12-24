@@ -206,9 +206,15 @@ fn media_foundation(report: &mut Report) {
                      software decoder",
                 );
             } else if hardware.is_empty() {
+                let dxva = all.iter().any(|decoder| decoder.d3d11_aware);
                 section.add(
                     "verdict",
-                    "software H.264 decoding only; expect high CPU load at 1080p60",
+                    if dxva {
+                        "no vendor hardware MFT; the Microsoft MFT accepts a D3D11 device manager, \
+                         so DXVA decoding is still possible - the client must report which path it used"
+                    } else {
+                        "software H.264 decoding only; expect high CPU load at 1080p60"
+                    },
                 );
             } else {
                 section.add("verdict", "hardware H.264 decoding available");
@@ -720,11 +726,16 @@ fn network(report: &mut Report) {
             )
             .add(
                 format!("adapter_{index}_oper_status"),
-                format!("{:?}", adapter.OperStatus),
+                oper_status_name(adapter.OperStatus.0 as i32),
             )
             .add(
                 format!("adapter_{index}_link_speed_mbps"),
-                (adapter.TransmitLinkSpeed / 1_000_000).to_string(),
+                // 0xFFFFFFFFFFFFFFFF means "unknown" in IP_ADAPTER_ADDRESSES.
+                if adapter.TransmitLinkSpeed == u64::MAX {
+                    "unknown".to_string()
+                } else {
+                    (adapter.TransmitLinkSpeed / 1_000_000).to_string()
+                },
             );
         cursor = adapter.Next;
         index += 1;
@@ -733,6 +744,20 @@ fn network(report: &mut Report) {
         section.add("adapters", "none found");
     }
     section.add("note", "no addresses or MAC are collected");
+}
+
+fn oper_status_name(status: i32) -> String {
+    let name = match status {
+        1 => "up",
+        2 => "down",
+        3 => "testing",
+        4 => "unknown",
+        5 => "dormant",
+        6 => "not_present",
+        7 => "lower_layer_down",
+        _ => return format!("if_oper_status({status})"),
+    };
+    name.to_string()
 }
 
 fn wide_to_string(buffer: &[u16]) -> String {
