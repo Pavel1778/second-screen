@@ -454,7 +454,10 @@ fn d3d11(report: &mut Report) {
     }
 
     // WARP tells us whether a D3D11 device can be created at all without a GPU
-    // driver. It is the last resort for the client, so the answer matters.
+    // driver. D3D11_CREATE_DEVICE_VIDEO_SUPPORT is deliberately *not* requested
+    // here: WARP rejects that flag (DXGI_ERROR_UNSUPPORTED), which would hide
+    // the fact that plain WARP works. Whether WARP exposes ID3D11VideoDevice is
+    // reported separately, and the answer is expected to be "no".
     let mut warp_device: Option<ID3D11Device> = None;
     let mut warp_level = D3D_FEATURE_LEVEL(0);
     let warp_levels = [
@@ -469,7 +472,7 @@ fn d3d11(report: &mut Report) {
             None,
             windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_WARP,
             Default::default(),
-            D3D11_CREATE_DEVICE_VIDEO_SUPPORT,
+            windows::Win32::Graphics::Direct3D11::D3D11_CREATE_DEVICE_FLAG(0),
             Some(&warp_levels),
             D3D11_SDK_VERSION,
             Some(&mut warp_device),
