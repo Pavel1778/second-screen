@@ -145,7 +145,7 @@ jobs:
         shell: pwsh
         run: |
           .\target\release\second-screen-probe.exe --report-file target\probe-report.txt
-          Get-Content target\probe-report.txt | Select-Object -First 40
+          Get-Content target\probe-report.txt | Select-Object -First 60
 
       - name: Upload the probe exe
         uses: actions/upload-artifact@v4

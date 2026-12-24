@@ -39,7 +39,8 @@ use windows::Win32::System::Com::{
 };
 use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
 use windows::Win32::System::SystemInformation::{
-    GetNativeSystemInfo, GlobalMemoryStatusEx, MEMORYSTATUSEX, OSVERSIONINFOW, SYSTEM_INFO,
+    GetNativeSystemInfo, GlobalMemoryStatusEx, MEMORYSTATUSEX, OSVERSIONINFOEXW, OSVERSIONINFOW,
+    SYSTEM_INFO,
 };
 use windows::core::{Interface, PCWSTR, PWSTR};
 
@@ -55,26 +56,33 @@ pub fn fill(report: &mut Report) {
 
 fn system(report: &mut Report) {
     let section = report.section("system");
-    // Safety: OSVERSIONINFOW is a plain data structure; RtlGetVersion fills it.
-    let mut version = OSVERSIONINFOW {
-        dwOSVersionInfoSize: size_of::<OSVERSIONINFOW>() as u32,
+    // OSVERSIONINFOEXW is what RtlGetVersion wants in practice: it starts with
+    // the OSVERSIONINFOW fields and extends them with wProductType, which
+    // distinguishes a workstation from a server. The size field tells the API
+    // which layout it received.
+    let mut version = OSVERSIONINFOEXW {
+        dwOSVersionInfoSize: size_of::<OSVERSIONINFOEXW>() as u32,
         ..Default::default()
     };
-    // Safety: the pointer is valid for the duration of the call.
-    let status = unsafe { RtlGetVersion(&mut version) };
+    // Safety: OSVERSIONINFOEXW begins with OSVERSIONINFOW and is larger, so the
+    // cast is valid; the pointer is valid for the duration of the call.
+    let status =
+        unsafe { RtlGetVersion(&mut version as *mut OSVERSIONINFOEXW as *mut OSVERSIONINFOW) };
     if status.0 >= 0 {
+        let product = match version.wProductType {
+            1 => "workstation",
+            2 => "domain controller",
+            3 => "server",
+            _ => "unknown",
+        };
         section
             .add(
                 "os_version",
                 format!("{}.{}", version.dwMajorVersion, version.dwMinorVersion),
             )
             .add("os_build", version.dwBuildNumber.to_string())
-            .add("os_product_type", version.dwPlatformId.to_string());
-        if version.dwMajorVersion == 10 && version.dwBuildNumber < 22_000 {
-            section.add("os_name", "Windows 10 (build < 22000)");
-        } else if version.dwMajorVersion == 10 {
-            section.add("os_name", "Windows 11 (build >= 22000)");
-        }
+            .add("product_type", product)
+            .add("os_name", os_name(&version));
     } else {
         section.add_error(
             "os_version",
@@ -113,6 +121,15 @@ fn system(report: &mut Report) {
         Err(error) => {
             section.add_error("memory_total_mib", error);
         }
+    }
+}
+
+fn os_name(version: &OSVERSIONINFOEXW) -> String {
+    match (version.dwMajorVersion, version.wProductType) {
+        (10, 1) if version.dwBuildNumber >= 22_000 => "Windows 11".to_string(),
+        (10, 1) => "Windows 10".to_string(),
+        (10, _) => format!("Windows Server (build {})", version.dwBuildNumber),
+        (major, _) => format!("Windows {major}.{}", version.dwMinorVersion),
     }
 }
 
@@ -434,6 +451,44 @@ fn d3d11(report: &mut Report) {
 
     if index == 0 {
         section.add("adapters", "none found");
+    }
+
+    // WARP tells us whether a D3D11 device can be created at all without a GPU
+    // driver. It is the last resort for the client, so the answer matters.
+    let mut warp_device: Option<ID3D11Device> = None;
+    let mut warp_level = D3D_FEATURE_LEVEL(0);
+    let warp_levels = [
+        D3D_FEATURE_LEVEL_11_1,
+        D3D_FEATURE_LEVEL_11_0,
+        D3D_FEATURE_LEVEL_10_1,
+        D3D_FEATURE_LEVEL_10_0,
+    ];
+    // Safety: out parameters point to valid stack storage.
+    let warp = unsafe {
+        D3D11CreateDevice(
+            None,
+            windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_WARP,
+            Default::default(),
+            D3D11_CREATE_DEVICE_VIDEO_SUPPORT,
+            Some(&warp_levels),
+            D3D11_SDK_VERSION,
+            Some(&mut warp_device),
+            Some(&mut warp_level),
+            None,
+        )
+    };
+    match warp {
+        Ok(()) => {
+            section.add("warp_feature_level", feature_level_name(warp_level));
+            let video_support = warp_device
+                .as_ref()
+                .and_then(|device| device.cast::<ID3D11VideoDevice>().ok())
+                .is_some();
+            section.add("warp_d3d11_video_device", yes_no(video_support));
+        }
+        Err(error) => {
+            section.add_error("warp_device", error);
+        }
     }
 }
 
