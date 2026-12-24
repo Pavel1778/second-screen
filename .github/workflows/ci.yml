@@ -1,0 +1,156 @@
+name: ci
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  linux:
+    name: linux / debian trixie
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - name: Install build prerequisites
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential ca-certificates curl git pkg-config
+
+      - uses: actions/checkout@v4
+
+      - name: Install rustup (toolchain comes from rust-toolchain.toml)
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup-init.sh
+          sh /tmp/rustup-init.sh -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Verify the pinned toolchain is in use
+        run: |
+          rustup show
+          rustc --version
+          cargo --version
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: linux-${{ hashFiles('**/Cargo.lock', 'rust-toolchain.toml', 'Cargo.toml') }}
+          restore-keys: linux-
+
+      - name: cargo fmt
+        run: cargo fmt --all --check
+
+      - name: cargo clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: cargo test
+        run: cargo test --workspace
+
+      - name: protocol stays platform independent
+        run: |
+          tree="$(cargo tree -p protocol -e normal --prefix none)"
+          echo "$tree"
+          if echo "$tree" | grep -Eq '^(windows|zbus|gstreamer|tokio|ashpd)'; then
+            echo "::error::crate 'protocol' must not depend on platform crates"
+            exit 1
+          fi
+
+      - name: Build and run the probe
+        run: |
+          cargo build --release -p probe
+          ./target/release/second-screen-probe --report-file target/probe-report.txt
+          head -40 target/probe-report.txt
+
+      - name: Shell probe tests
+        run: ./scripts/probe-linux.test.sh
+
+      - name: Cross-check the Windows sources
+        run: |
+          rustup target add x86_64-pc-windows-gnu
+          cargo clippy -p probe -p client-windows --target x86_64-pc-windows-gnu -- -D warnings
+
+  windows:
+    name: windows / msvc static crt
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the pinned toolchain
+        shell: pwsh
+        run: |
+          rustup show
+          $expected = (Select-String -Path rust-toolchain.toml -Pattern 'channel\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          $actual = (rustc --version).Split(' ')[1]
+          Write-Host "expected $expected, got $actual"
+          if ($actual -ne $expected) {
+            Write-Error "toolchain pin mismatch: rust-toolchain.toml says $expected, rustc is $actual"
+            exit 1
+          }
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: windows-${{ hashFiles('**/Cargo.lock', 'rust-toolchain.toml', 'Cargo.toml') }}
+          restore-keys: windows-
+
+      - name: cargo fmt
+        run: cargo fmt --all --check
+
+      - name: cargo clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: cargo test
+        run: cargo test --workspace
+
+      - name: Build the release exe
+        run: cargo build --release -p probe
+
+      - name: Check that the CRT is linked statically
+        shell: pwsh
+        run: |
+          $exe = "target/release/second-screen-probe.exe"
+          if (-not (Test-Path $exe)) { Write-Error "missing $exe"; exit 1 }
+          # Heuristic but reliable: an imported DLL name appears verbatim in the
+          # import table, so its absence means the import is not there.
+          $text = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes((Resolve-Path $exe)))
+          $imported = @()
+          foreach ($dll in @("VCRUNTIME140.dll", "VCRUNTIME140_1.dll", "MSVCP140.dll")) {
+            if ($text.Contains($dll)) { $imported += $dll }
+          }
+          if ($imported.Count -gt 0) {
+            Write-Error ("static CRT expected, but these DLLs are imported: " + ($imported -join ", "))
+            exit 1
+          }
+          Write-Host "no dynamic CRT imports found"
+
+      - name: Run the probe (smoke test, output is not a reference report)
+        shell: pwsh
+        run: |
+          .\target\release\second-screen-probe.exe --report-file target\probe-report.txt
+          Get-Content target\probe-report.txt | Select-Object -First 60
+
+      - name: Upload the probe exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: second-screen-probe-windows-x86_64
+          path: target/release/second-screen-probe.exe
+          if-no-files-found: error
+          retention-days: 30

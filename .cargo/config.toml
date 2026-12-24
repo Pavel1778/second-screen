@@ -1,0 +1,4 @@
+# The Windows client is shipped as a single .exe: link the CRT statically so
+# the target machine does not need the Visual C++ redistributable.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

@@ -1,0 +1,18 @@
+[package]
+name = "host-linux"
+description = "Linux host: Mutter ScreenCast over D-Bus, PipeWire, GStreamer, H.264"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "second-screen-host"
+path = "src/main.rs"
+
+# Dependencies are added when the crate gets its implementation; keeping the
+# manifest empty now means CI fails if a stub starts pulling in unused crates.
+
+[lints]
+workspace = true

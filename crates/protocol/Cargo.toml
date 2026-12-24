@@ -1,0 +1,16 @@
+[package]
+name = "protocol"
+description = "Wire protocol of the second-screen project: framing, message set, versioning"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+postcard.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
