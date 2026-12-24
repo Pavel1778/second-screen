@@ -8,3 +8,5 @@
 *.jpg binary
 *.ico binary
 *.exe binary
+*.h264 binary
+*.mp4 binary

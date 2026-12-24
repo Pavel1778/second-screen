@@ -9,9 +9,12 @@
 
 ## Состояние
 
-Этап 0 (каркас, CI, диагностика). Реализация захвата, сети и вывода — этапы 1–5.
-Актуальный список проверенного: [docs/STATUS.md](docs/STATUS.md).
-Риски: [docs/RISKS.md](docs/RISKS.md).
+- Этап 0 — каркас, CI, диагностика обеих машин.
+- Этап 1 — клиент проигрывает локальный H.264 на выбранном мониторе
+  (Media Foundation + Direct3D 11, borderless и exclusive).
+
+Захват экрана — этап 2, сеть — этап 3. Актуальный список проверенного:
+[docs/STATUS.md](docs/STATUS.md). Риски: [docs/RISKS.md](docs/RISKS.md).
 
 ## Состав
 
@@ -52,6 +55,18 @@ second-screen-probe.exe --report-file ss-client-report.txt
 
 Отчёты не содержат имени машины, пользователя, IP и MAC-адресов.
 Что присылать и что я жду — в [docs/STAGE-0-CHECKS.md](docs/STAGE-0-CHECKS.md).
+
+## Клиент этапа 1 (Windows, без сети)
+
+```cmd
+second-screen-client.exe --list-monitors
+second-screen-client.exe --file test-1080p30.h264 --fps 30 --monitor-index 1 --stats
+second-screen-client.exe --file test-720p60.h264 --fps 60 --monitor-index 1 --mode exclusive
+```
+
+`Ctrl+Alt+Q` — выход, `Ctrl+Alt+M` — другой монитор. Тестовые клипы генерирует
+`scripts/make-test-video.sh` и публикует CI. Подробная инструкция и приёмка:
+[docs/STAGE-1-CHECKS.md](docs/STAGE-1-CHECKS.md).
 
 ## Документация
 

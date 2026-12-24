@@ -1,14 +1,31 @@
 //! Windows client of the second-screen project.
 //!
-//! Stage 0 contains the skeleton only. The Media Foundation decoder and the
-//! Direct3D 11 presenter land in stage 1.
+//! Stage 1: decode a local H.264 file and show it on the selected monitor, so
+//! the decoder and the presenter can be judged before any network code exists.
+//! The network client lands in stage 3.
 
-use std::process::ExitCode;
+#![cfg_attr(windows, allow(clippy::cast_possible_truncation))]
 
-fn main() -> ExitCode {
+#[cfg(not(windows))]
+fn main() {
     eprintln!(
-        "second-screen-client: not implemented yet (stage 0 skeleton).\n\
-         See docs/STATUS.md for the current stage."
+        "second-screen-client runs on Windows only.\n\
+         The platform independent parts (Annex B splitting, colour maths, settings)\n\
+         are covered by `cargo test -p client-windows`."
     );
-    ExitCode::from(2)
+    std::process::exit(2);
 }
+
+#[cfg(windows)]
+fn main() -> std::process::ExitCode {
+    windows_app::main()
+}
+
+#[cfg(windows)]
+mod decoder;
+#[cfg(windows)]
+mod monitors;
+#[cfg(windows)]
+mod renderer;
+#[cfg(windows)]
+mod windows_app;
