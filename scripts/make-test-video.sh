@@ -48,7 +48,7 @@ for element in videotestsrc textoverlay x264enc h264parse; do
 done
 if [ -n "$missing" ]; then
     echo "missing GStreamer elements:$missing" >&2
-    echo "on Debian: apt install gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-ugly gstreamer1.0-x fonts-dejavu-core" >&2
+    echo "on Debian: apt install gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-x fonts-dejavu-core" >&2
     exit 1
 fi
 
