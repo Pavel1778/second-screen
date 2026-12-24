@@ -50,9 +50,9 @@ Actions (Windows Server 2022 без GPU), а не машина владельц�
 | Разбор Annex B на access units | LOCAL | 19 unit-тестов + 4 теста на реальном потоке x264: «склейка AU = исходный файл байт в байт» |
 | Цвет: BT.709 limited → RGB | LOCAL | тесты: чёрный (16) = 0, белый (235) = 1, серый по центру, три основных цвета BT.709 |
 | Хранение выбора монитора | LOCAL | тесты roundtrip, устойчивость к мусору, отсутствующий файл |
-| Разбор файла реальным бинарником | CI | `second-screen-client.exe --probe-file` на фикстуре в Windows-job |
-| Сборка клиента MSVC, статический CRT | CI | артефакт `second-screen-client-windows-x86_64`, проверка отсутствия `VCRUNTIME140.dll` |
-| Тестовые клипы 1080p30 / 720p60 / 1080p60 | LOCAL | `scripts/make-test-video.sh`, проверено `ffprobe`: 300/600/300 кадров, BT.709, `has_b_frames=0` |
+| Разбор файла реальным бинарником | CI | run 51630131487: `second-screen-client.exe --probe-file` → «30 access units, 2 keyframes» на настоящем Windows |
+| Сборка клиента MSVC, статический CRT | CI | run 51630131487, артефакт `second-screen-client-windows-x86_64` (350 КБ), проверка отсутствия `VCRUNTIME140.dll`/`MSVCP140.dll` |
+| Тестовые клипы 1080p30 / 720p60 / 1080p60 | LOCAL + CI | `scripts/make-test-video.sh`; `ffprobe`: 300/600/300 кадров, BT.709, `has_b_frames=0`; артефакт `test-videos-h264` (1.9 МБ) из run 51630131487 |
 | Картинка, цвет, оба полноэкранных режима, хоткеи | NEEDS_HARDWARE | `docs/STAGE-1-CHECKS.md` |
 | Аппаратное декодирование (DXVA) | PENDING | отложено осознанно, см. ADR 0006; решение за владельцем |
 | Нагрузка CPU на 1080p60 | NEEDS_HARDWARE | `--stats`, цифры присылает владелец |
